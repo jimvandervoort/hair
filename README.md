@@ -85,7 +85,8 @@ curl -L -o models/hand_landmarker.task https://storage.googleapis.com/mediapipe-
 
 Both are kept out of git.
 
-- `data/events.jsonl`: one line per prompt: label, trigger reason, how long the posture was held, response time, metric names and the thresholds in use
+- `data/events.jsonl`: one line per prompt: label, trigger reason, how long the posture was held, response time, metric names, the thresholds in use, and the `detector_version` and git `build` that produced it
+- `data/versions.jsonl`: one line per change of detection version (see Detection versions)
 - `data/windows/<id>.npz`: the 10 s of landmarks before each prompt:
   - `pose` (N, 33, 4)
   - `hands` (N, 2, 21, 3)
@@ -99,15 +100,45 @@ Set `HAIR_DATA` to store data somewhere else.
 
 - Train a small classifier on the labelled windows to replace the hand-tuned rules
 - A global shortcut to record a pull it missed (needs Accessibility permission)
-- Menu-bar app with pause/snooze and daily counts
+- Snooze for N minutes from the menu
 
-## Menu bar (xbar)
+## Menu-bar app
 
-`xbar/hair.1m.py` shows today's count of confirmed pulls in the menu bar
-(💈 while the detector runs, 💤 when it doesn't). The menu shows false alarms,
-skipped prompts, accuracy, a breakdown by signal, a timeline and the last 7 days.
-It uses only the system Python and refreshes every minute.
+`Hair.app` runs the detector in the background from the menu bar and replaces
+the old xbar plugin. The icon shows today's confirmed pulls.
 
 ```sh
-ln -s "$PWD/xbar/hair.1m.py" ~/Library/Application\ Support/xbar/plugins/
+make update               # build, quit a running copy, install to ~/Applications, restart if it was running
 ```
+
+`make build` only builds `dist/Hair.app` (PyInstaller, ~1 min). `APPS=/Applications make update` installs elsewhere.
+
+| Click | Does |
+|---|---|
+| Left click | Debug view: the live camera with landmarks, metrics and dwell bar, like `--debug`. Pause / Resume (camera off) and Quit are in its footer. |
+| Right click (or ctrl-click) | Today's numbers, **Stats…**, Pause, Open Data Folder, Quit |
+
+**Stats…** opens a window with pulls, false alarms, skipped prompts and accuracy,
+grouped by hour (today), day, week or month, as a chart or a sortable table, plus a
+breakdown by signal. Numbered markers show where the detection changed (see below).
+
+- First launch asks for camera access for "Hair". An ad-hoc signed build gets a new
+  identity on every rebuild, so macOS may ask again; set `CODESIGN_IDENTITY` to a
+  signing identity to avoid that.
+- Events are stored in this repo's `data/` (its path is baked into the app at build
+  time, so `uv run hair` and the app share one store). Override with `HAIR_DATA`.
+- `uv run hair-app` runs the same app from source (camera access then goes to your terminal).
+- Flags work too: `open -n dist/Hair.app --args --dwell 3`. `--version`, `--list-cameras`
+  and `--test-prompt` run from `dist/Hair.app/Contents/MacOS/hair`.
+
+### Detection versions
+
+Every event stores a `detector_version`: a short hash of the rule code (`evaluate`,
+`extract`, `Dwell`), the landmark constants, the thresholds in use (so CLI flags
+count) and the model files. Comments, docstrings and renamed variables don't change
+it. The git commit (and whether `src/` had uncommitted changes) is stored next to it.
+
+`data/versions.jsonl` gets a line whenever a run's version differs from the previous
+run's, with the thresholds, commit and an empty `note`. The stats window draws these as
+numbered markers and lists them with the threshold changes; type a note there to
+remember why you changed something. `uv run hair --version` prints the current id.

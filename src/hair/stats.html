@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hair stats</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #f9f9f7; --surface: #fcfcfb;
+    --ink: #0b0b0b; --ink-2: #52514e; --ink-3: #898781;
+    --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11, 11, 11, .10);
+    --pull: #2a78d6; --false: #898781; --skip: #b9b8ae;
+    --good: #006300; --wash: rgba(11, 11, 11, .05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0d0d0d; --surface: #1a1a19;
+      --ink: #f0efec; --ink-2: #c3c2b7; --ink-3: #898781;
+      --grid: #2c2c2a; --axis: #383835; --border: rgba(255, 255, 255, .10);
+      --pull: #3987e5; --false: #898781; --skip: #62615c;
+      --good: #0ca30c; --wash: rgba(255, 255, 255, .06);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 16px; }
+  h2 { margin: 0 0 2px; font-size: 14px; font-weight: 600; }
+  .sub { color: var(--ink-2); font-size: 12px; margin: 0 0 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; position: relative; }
+
+  /* filters: one row above the charts */
+  .filters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+  .seg { display: inline-flex; background: var(--wash); border-radius: 8px; padding: 2px; gap: 2px; }
+  .seg button { font: inherit; color: var(--ink-2); background: none; border: 0; border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--pull); outline-offset: 1px; }
+
+  /* stat tiles */
+  .tiles { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .tiles { grid-template-columns: 1fr 1fr; } }
+  .tile .label { color: var(--ink-2); font-size: 12px; }
+  .tile .value { font-size: 24px; font-weight: 600; margin-top: 2px; }
+  .tile.hero .value { font-size: 48px; line-height: 1.1; }
+  .tile .delta { font-size: 12px; color: var(--ink-2); margin-top: 2px; min-height: 17px; }
+  .tile .delta.good { color: var(--good); }
+
+  /* legend */
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; color: var(--ink-2); font-size: 12px; }
+  .legend i.dot { border-radius: 50%; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+  svg { display: block; width: 100%; overflow: visible; }
+  svg text { fill: var(--ink-3); font: 11px system-ui, -apple-system, sans-serif; }
+  svg text.strong { fill: var(--ink-2); font-weight: 600; }
+  .grid { stroke: var(--grid); stroke-width: 1; }
+  .axis { stroke: var(--axis); stroke-width: 1; }
+  .marker-line { stroke: var(--ink-3); stroke-width: 1; opacity: .7; }
+  .marker circle { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
+  .marker circle.target { fill: transparent; stroke: none; }
+  .marker text { fill: var(--surface); font-size: 10px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+  .hit { fill: transparent; }
+  .hit:hover, .hit.on { fill: var(--wash); }
+  .acc-line { fill: none; stroke: var(--ink-2); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .acc-dot { fill: var(--ink-2); stroke: var(--surface); stroke-width: 2; }
+
+  .tip { position: absolute; z-index: 5; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+         box-shadow: 0 4px 16px rgba(0, 0, 0, .18); padding: 8px 10px; min-width: 150px; max-width: 280px; font-size: 12px; display: none; }
+  .tip .head { color: var(--ink-2); margin-bottom: 4px; }
+  .tip .row { display: flex; align-items: center; gap: 8px; }
+  .tip .row b { margin-left: auto; font-weight: 600; padding-left: 12px; }
+  .tip .key { width: 10px; height: 3px; border-radius: 2px; flex: none; }
+  .tip .note { color: var(--ink-2); margin-top: 4px; }
+
+  /* by signal */
+  .signal { display: grid; grid-template-columns: minmax(120px, 220px) 1fr auto; gap: 6px 12px; align-items: center; }
+  .signal .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .signal .bar { display: flex; gap: 2px; height: 12px; }
+  .signal .bar span { display: block; height: 100%; min-width: 2px; }
+  .signal .bar span:last-child { border-radius: 0 4px 4px 0; }
+  .signal .fig { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* table view */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th button { font: inherit; font-weight: 600; color: var(--ink-2); background: none; border: 0; cursor: pointer; padding: 0; }
+  th button:hover { color: var(--ink); }
+  th[aria-sort] button { color: var(--ink); }
+
+  /* detection changes */
+  .changes { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .changes li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; }
+  .num { width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+  .changes .when { font-weight: 600; }
+  .changes .meta { color: var(--ink-2); font-size: 12px; }
+  .changes code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+  .changes input { width: 100%; margin-top: 6px; font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+  .muted { color: var(--ink-2); }
+  .empty { padding: 32px 0; text-align: center; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<main>
+  <div class="filters">
+    <div class="seg" id="unit" role="group" aria-label="Group by"></div>
+    <div class="seg" id="view" role="group" aria-label="View"></div>
+  </div>
+
+  <div class="card tiles" id="tiles"></div>
+
+  <div class="card" id="main-card">
+    <h2 id="main-title"></h2>
+    <p class="sub" id="main-sub"></p>
+    <div id="main-body"></div>
+    <div class="tip" id="tip" role="status"></div>
+  </div>
+
+  <div class="card">
+    <h2>By signal</h2>
+    <p class="sub" id="signal-sub"></p>
+    <div class="signal" id="signal"></div>
+  </div>
+
+  <div class="card">
+    <h2>Detection changes</h2>
+    <p class="sub">Each time the detection logic, its thresholds or its models differ from the previous run, the app notes it here. Numbered markers on the charts point to these. Add a note to remember why.</p>
+    <ol class="changes" id="changes"></ol>
+  </div>
+</main>
+
+<script>
+let DATA = /*DATA*/null;
+
+const NS = "http://www.w3.org/2000/svg";
+const UNITS = {
+  hour:  { label: "Hour",  n: 24, title: "Today, by hour" },
+  day:   { label: "Day",   n: 30, title: "Last 30 days" },
+  week:  { label: "Week",  n: 12, title: "Last 12 weeks" },
+  month: { label: "Month", n: 12, title: "Last 12 months" },
+};
+const state = { unit: "day", view: "chart", sort: "start", dir: -1 };
+
+const SERIES = [
+  { key: "pulls", name: "Pulled", css: "var(--pull)" },
+  { key: "false", name: "False alarm", css: "var(--false)" },
+  { key: "skipped", name: "Skipped / no answer", css: "var(--skip)" },
+];
+
+// ---- tiny DOM helpers (all text goes through textContent) ----
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+}
+function s(tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+// ---- dates ----
+const fmtDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const fmtMonth = new Intl.DateTimeFormat("en-GB", { month: "short" });
+const fmtLong = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const pad2 = (n) => String(n).padStart(2, "0");
+
+function startOf(unit, d) {
+  const x = new Date(d);
+  if (unit === "hour") { x.setMinutes(0, 0, 0); return x; }
+  x.setHours(0, 0, 0, 0);
+  if (unit === "week") x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); // Monday
+  if (unit === "month") x.setDate(1);
+  return x;
+}
+function add(unit, d, n) {
+  const x = new Date(d);
+  if (unit === "hour") x.setHours(x.getHours() + n);
+  else if (unit === "day") x.setDate(x.getDate() + n);
+  else if (unit === "week") x.setDate(x.getDate() + 7 * n);
+  else x.setMonth(x.getMonth() + n);
+  return x;
+}
+function rangeStart(unit, now) {
+  if (unit === "hour") return startOf("day", now);
+  return add(unit, startOf(unit, now), -(UNITS[unit].n - 1));
+}
+function bucketLabel(unit, d) {
+  if (unit === "hour") return pad2(d.getHours()) + ":00";
+  if (unit === "month") return fmtMonth.format(d);
+  return fmtDay.format(d);
+}
+function bucketName(unit, b) {
+  if (unit === "hour") return fmtDay.format(b.start) + ", " + pad2(b.start.getHours()) + ":00";
+  if (unit === "week") return "Week of " + fmtDay.format(b.start);
+  if (unit === "month") return fmtMonth.format(b.start) + " " + b.start.getFullYear();
+  return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" }).format(b.start);
+}
+
+// ---- aggregation ----
+const parsed = () => (DATA.events.forEach((e) => { if (!e.d) e.d = new Date(e.t); }), DATA.events);
+const kindOf = (e) => (e.label === "true" ? "pulls" : e.label === "false" ? "false" : "skipped");
+const accuracy = (c) => (c.pulls + c.false ? c.pulls / (c.pulls + c.false) : null);
+const pct = (x) => (x == null ? "–" : Math.round(x * 100) + "%");
+
+function tally(events) {
+  const c = { pulls: 0, false: 0, skipped: 0 };
+  for (const e of events) c[kindOf(e)]++;
+  c.total = c.pulls + c.false + c.skipped;
+  return c;
+}
+
+function buckets(unit) {
+  const now = new Date(DATA.now);
+  const rs = rangeStart(unit, now);
+  const out = [];
+  for (let i = 0; i < UNITS[unit].n; i++) out.push({ start: add(unit, rs, i), end: add(unit, rs, i + 1), events: [] });
+  for (const e of parsed()) {
+    if (e.d < out[0].start || e.d >= out[out.length - 1].end) continue;
+    const b = out.find((b) => e.d >= b.start && e.d < b.end);
+    if (b) b.events.push(e);
+  }
+  for (const b of out) Object.assign(b, tally(b.events), { acc: null }), (b.acc = accuracy(b));
+  return out;
+}
+
+// ---- version markers ----
+function markers(bs) {
+  const t0 = bs[0].start.getTime(), t1 = bs[bs.length - 1].end.getTime();
+  return DATA.versions
+    .map((v, i) => ({ v, n: i + 1, t: new Date(v.t) }))
+    .filter((m) => m.t.getTime() >= t0 && m.t.getTime() < t1)
+    .map((m) => {
+      const i = bs.findIndex((b) => m.t >= b.start && m.t < b.end);
+      const b = bs[i];
+      return { ...m, pos: i + (m.t - b.start) / (b.end - b.start) }; // in bucket widths
+    });
+}
+const versionAt = (t) => { let cur = null; DATA.versions.forEach((v, i) => { if (new Date(v.t) <= t) cur = { v, n: i + 1 }; }); return cur; };
+
+// ---- tooltip ----
+const tip = document.getElementById("tip");
+function showTip(evt, build) {
+  tip.replaceChildren(...build());
+  tip.style.display = "block";
+  const card = tip.parentElement.getBoundingClientRect();
+  let x = evt.clientX - card.left + 14, y = evt.clientY - card.top + 14;
+  if (x + tip.offsetWidth > card.width - 8) x = evt.clientX - card.left - tip.offsetWidth - 14;
+  if (y + tip.offsetHeight > card.height - 8) y = evt.clientY - card.top - tip.offsetHeight - 14;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+const tipRow = (name, value, css) => h("div", { class: "row" }, css ? h("span", { class: "key", style: "background:" + css }) : null, h("span", {}, name), h("b", {}, value));
+
+function versionTip(m) {
+  const v = m.v;
+  const out = [h("div", { class: "head" }, `Detection change #${m.n} · ${fmtLong.format(m.t)}`), h("div", { class: "row" }, h("span", {}, "Version"), h("b", {}, v.version))];
+  if (v.git) out.push(h("div", { class: "row" }, h("span", {}, "Build"), h("b", {}, v.git + (v.dirty ? "+" : ""))));
+  if (v.subject) out.push(h("div", { class: "note" }, v.subject));
+  for (const [k, a, b] of v.changes) out.push(h("div", { class: "note" }, `${k}: ${a} → ${b}`));
+  if (v.note) out.push(h("div", { class: "note" }, "“" + v.note + "”"));
+  return out;
+}
+
+// ---- chart ----
+function niceMax(m) {
+  if (m <= 4) return 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(m)));
+  for (const f of [1, 2, 2.5, 5, 10]) if (f * mag >= m) return f * mag;
+  return m;
+}
+
+function chart(bs, unit) {
+  const W = Math.max(320, document.getElementById("main-body").clientWidth || 800);
+  const L = 36, R = 12, T = 44, GAP = 48, X = 22;
+  const H1 = 190, H2 = 96;
+  const H = T + H1 + GAP + H2 + X;
+  const pw = W - L - R, slot = pw / bs.length, bw = Math.min(24, slot * 0.7);
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img",
+    "aria-label": `${UNITS[unit].title}: ${bs.reduce((a, b) => a + b.pulls, 0)} pulls. A table view is available.` });
+  const xc = (i) => L + slot * (i + 0.5);
+  const xAt = (pos) => L + slot * pos;
+
+  // counts panel
+  const max = niceMax(Math.max(1, ...bs.map((b) => b.total)));
+  const y1 = (v) => T + H1 - (v / max) * H1;
+  const step = max <= 4 ? 1 : max / 4;
+  for (let v = 0; v <= max; v += step) {
+    svg.append(s("line", { class: v === 0 ? "axis" : "grid", x1: L, x2: W - R, y1: y1(v), y2: y1(v) }));
+    svg.append(s("text", { x: L - 8, y: y1(v) + 4, "text-anchor": "end" }, String(Math.round(v))));
+  }
+  const top = bs.reduce((a, b) => (b.total > a.total ? b : a), bs[0]);
+  bs.forEach((b, i) => {
+    const x = xc(i) - bw / 2;
+    let cum = 0;
+    const last = SERIES.map((x) => b[x.key]).reduce((a, v, j) => (v ? j : a), -1);
+    SERIES.forEach((ser, j) => {
+      const v = b[ser.key];
+      if (!v) return;
+      const yTop = y1(cum + v), yBot = y1(cum) - (cum > 0 ? 2 : 0); // 2px surface gap above the first segment
+      const hgt = yBot - yTop;
+      cum += v;
+      if (hgt < 1) return;
+      if (j === last) { // 4px rounded data-end, square on the baseline side
+        const r = Math.min(4, hgt, bw / 2);
+        svg.append(s("path", { fill: ser.css, d: `M${x},${yBot} V${yTop + r} Q${x},${yTop} ${x + r},${yTop} H${x + bw - r} Q${x + bw},${yTop} ${x + bw},${yTop + r} V${yBot} Z` }));
+      } else svg.append(s("rect", { fill: ser.css, x, y: yTop, width: bw, height: hgt }));
+    });
+    if (b === top && b.total) svg.append(s("text", { class: "strong", x: xc(i), y: y1(b.total) - 6, "text-anchor": "middle" }, String(b.total)));
+  });
+
+  // accuracy panel
+  const y2 = (v) => T + H1 + GAP + H2 - v * H2;
+  const base2 = T + H1 + GAP;
+  svg.append(s("text", { class: "strong", x: L, y: base2 - 14 }, "Accuracy: share of answered prompts that were real pulls"));
+  for (const v of [0, 0.5, 1]) {
+    svg.append(s("line", { class: v === 0 ? "axis" : "grid", x1: L, x2: W - R, y1: y2(v), y2: y2(v) }));
+    svg.append(s("text", { x: L - 8, y: y2(v) + 4, "text-anchor": "end" }, Math.round(v * 100) + "%"));
+  }
+  let d = "", prev = false;
+  bs.forEach((b, i) => { if (b.acc == null) { prev = false; return; } d += (prev ? "L" : "M") + xc(i) + "," + y2(b.acc); prev = true; });
+  if (d) svg.append(s("path", { class: "acc-line", d }));
+  let lastI = -1;
+  bs.forEach((b, i) => { if (b.acc != null) { lastI = i; svg.append(s("circle", { class: "acc-dot", cx: xc(i), cy: y2(b.acc), r: 4 })); } });
+  if (lastI >= 0) svg.append(s("text", { class: "strong", x: Math.min(xc(lastI) + 8, W - R - 26), y: y2(bs[lastI].acc) - 10 }, pct(bs[lastI].acc)));
+
+  // x labels
+  const every = Math.max(1, Math.ceil(46 / slot));
+  bs.forEach((b, i) => { if (i % every === 0) svg.append(s("text", { x: xc(i), y: H - 4, "text-anchor": "middle" }, bucketLabel(unit, b.start))); });
+
+  // detection-change markers: a hairline through both panels and a numbered dot, staggered when close
+  const ms = markers(bs), lanes = [];
+  for (const m of ms) {
+    const x = xAt(m.pos);
+    let lane = 0;
+    while (lanes[lane] != null && x - lanes[lane] < 20) lane++;
+    lanes[lane] = x;
+    const cy = 14 + lane * 18;
+    const g = s("g", { class: "marker", tabindex: 0, role: "img", "aria-label": `Detection change ${m.n}` });
+    g.append(s("line", { class: "marker-line", x1: x, x2: x, y1: cy, y2: T + H1 + GAP + H2 }));
+    g.append(s("circle", { cx: x, cy, r: 9 }));
+    g.append(s("text", { x, y: cy + 3.5 }, String(m.n)));
+    g.append(s("circle", { class: "target", cx: x, cy, r: 14 })); // larger hit target
+    const show = (e) => showTip(e.type === "focus" ? { clientX: g.getBoundingClientRect().right, clientY: g.getBoundingClientRect().bottom } : e, () => versionTip(m));
+    g.addEventListener("pointermove", show); g.addEventListener("focus", show);
+    g.addEventListener("pointerleave", hideTip); g.addEventListener("blur", hideTip);
+    svg.append(g);
+  }
+
+  // per-bucket hover over both panels (drawn first among interactive layers so markers stay on top)
+  const hits = s("g");
+  bs.forEach((b, i) => {
+    const r = s("rect", { class: "hit", x: L + slot * i, y: T, width: slot, height: H1 + GAP + H2, tabindex: 0 });
+    const show = (e) => {
+      r.classList.add("on");
+      const at = e.type === "focus" ? { clientX: r.getBoundingClientRect().right, clientY: r.getBoundingClientRect().top + 40 } : e;
+      showTip(at, () => {
+        const out = [h("div", { class: "head" }, bucketName(unit, b))];
+        for (const ser of SERIES) out.push(tipRow(ser.name, b[ser.key], ser.css));
+        out.push(tipRow("Accuracy", pct(b.acc)));
+        const here = versionAt(b.start), inside = markers([b]).map((m) => "#" + m.n);
+        if (here) out.push(h("div", { class: "note" }, `Detection #${here.n} (${here.v.version})`));
+        if (inside.length) out.push(h("div", { class: "note" }, "Detection changed: " + inside.join(", ")));
+        return out;
+      });
+    };
+    r.addEventListener("pointermove", show); r.addEventListener("focus", show);
+    r.addEventListener("pointerleave", () => { r.classList.remove("on"); hideTip(); });
+    r.addEventListener("blur", () => { r.classList.remove("on"); hideTip(); });
+    hits.append(r);
+  });
+  svg.insertBefore(hits, svg.querySelector(".marker"));
+  return svg;
+}
+
+// ---- table view ----
+function table(bs, unit) {
+  const rows = bs.map((b) => ({ start: b.start, name: bucketName(unit, b), pulls: b.pulls, false: b.false, skipped: b.skipped, total: b.total, acc: b.acc }));
+  const key = state.sort;
+  rows.sort((a, b) => (key === "start" ? a.start - b.start : (a[key] ?? -1) - (b[key] ?? -1)) * state.dir);
+  const cols = [["start", "Period"], ["pulls", "Pulled"], ["false", "False alarm"], ["skipped", "Skipped"], ["total", "Prompts"], ["acc", "Accuracy"]];
+  const head = h("tr", {}, cols.map(([k, name]) => {
+    const th = h("th", state.sort === k ? { "aria-sort": state.dir > 0 ? "ascending" : "descending" } : {},
+      h("button", { onclick: () => { state.dir = state.sort === k ? -state.dir : -1; state.sort = k; render(); } },
+        name + (state.sort === k ? (state.dir > 0 ? " ▲" : " ▼") : "")));
+    return th;
+  }));
+  return h("table", {}, h("thead", {}, head),
+    h("tbody", {}, rows.map((r) => h("tr", {}, h("td", {}, r.name), h("td", {}, r.pulls), h("td", {}, r.false), h("td", {}, r.skipped), h("td", {}, r.total), h("td", {}, pct(r.acc))))));
+}
+
+// ---- sections ----
+function seg(id, items, current, onpick) {
+  document.getElementById(id).replaceChildren(...items.map(([k, label]) =>
+    h("button", { "aria-pressed": String(k === current), onclick: () => onpick(k) }, label)));
+}
+
+function tiles(bs, unit) {
+  const now = new Date(DATA.now), rs = bs[0].start;
+  const here = tally(bs.flatMap((b) => b.events));
+  const prevStart = unit === "hour" ? add("day", rs, -1) : add(unit, rs, -UNITS[unit].n);
+  const prevEnd = unit === "hour" ? rs : rs;
+  const prev = tally(parsed().filter((e) => e.d >= prevStart && e.d < prevEnd));
+  const prevName = unit === "hour" ? "yesterday" : "the previous " + UNITS[unit].title.replace(/^Last /, "");
+  const diff = here.pulls - prev.pulls;
+  const delta = prev.total === 0 ? "" : diff === 0 ? "same as " + prevName : `${diff < 0 ? "▼" : "▲"} ${Math.abs(diff)} vs ${prevName}`;
+  const tile = (cls, label, value, extra, extraCls) =>
+    h("div", { class: "tile " + cls }, h("div", { class: "label" }, label), h("div", { class: "value" }, value), h("div", { class: "delta " + (extraCls || "") }, extra || ""));
+  document.getElementById("tiles").replaceChildren(
+    tile("hero", "Pulled", here.pulls, delta, diff < 0 ? "good" : ""),
+    tile("", "False alarms", here.false),
+    tile("", "Skipped / no answer", here.skipped),
+    tile("", "Accuracy", pct(accuracy(here))),
+  );
+}
+
+function signal(bs, unit) {
+  const by = new Map();
+  for (const e of bs.flatMap((b) => b.events)) {
+    if (!by.has(e.reason)) by.set(e.reason, { pulls: 0, false: 0, skipped: 0, total: 0 });
+    const c = by.get(e.reason); c[kindOf(e)]++; c.total++;
+  }
+  const rows = [...by].sort((a, b) => b[1].total - a[1].total);
+  const max = Math.max(1, ...rows.map((r) => r[1].total));
+  document.getElementById("signal-sub").textContent = UNITS[unit].title + ", most frequent first. Figures: pulled · false alarms · skipped.";
+  const grid = document.getElementById("signal");
+  if (!rows.length) { grid.replaceChildren(h("div", { class: "muted" }, "Nothing in this range.")); return; }
+  grid.replaceChildren(...rows.flatMap(([name, c]) => [
+    h("div", { class: "name", title: name }, name),
+    h("div", { class: "bar", title: `${c.pulls} pulled · ${c.false} false alarms · ${c.skipped} skipped` },
+      SERIES.filter((x) => c[x.key]).map((x) => h("span", { style: `width:${(c[x.key] / max) * 100}%;background:${x.css}` }))),
+    h("div", { class: "fig" }, `${c.pulls} · ${c.false} · ${c.skipped}`),
+  ]));
+}
+
+function changes() {
+  const list = document.getElementById("changes");
+  if (!DATA.versions.length) {
+    list.replaceChildren(h("li", {}, h("span"), h("span", { class: "muted" }, "Nothing recorded yet. The first run of this version of the app starts the list.")));
+    return;
+  }
+  const items = DATA.versions.map((v, i) => {
+    const when = fmtLong.format(new Date(v.t));
+    const bits = [];
+    if (v.first) bits.push("First recorded version. Earlier prompts carry no version.");
+    if (v.git) bits.push(h("span", {}, "Build ", h("code", {}, v.git + (v.dirty ? "+" : "")), v.dirty ? " (uncommitted changes)" : "", v.subject ? ": " + v.subject : ""));
+    if (v.changes.length) bits.push("Thresholds: " + v.changes.map(([k, a, b]) => `${k} ${a} → ${b}`).join(", "));
+    else if (!v.first) bits.push("Rules or model changed (thresholds are the same).");
+    const input = h("input", { type: "text", value: v.note || "", placeholder: "Add a note, e.g. why this changed", "aria-label": `Note for change ${i + 1}`,
+      onchange: (e) => {
+        v.note = e.target.value;
+        if (window.webkit?.messageHandlers?.hair) window.webkit.messageHandlers.hair.postMessage({ type: "note", id: v.id, note: v.note });
+      } });
+    return h("li", {}, h("div", { class: "num" }, i + 1),
+      h("div", {}, h("div", { class: "when" }, when, " · ", h("code", {}, v.version)), bits.map((b) => h("div", { class: "meta" }, b)), input));
+  });
+  list.replaceChildren(...items.reverse());
+}
+
+function render() {
+  const unit = state.unit, bs = buckets(unit);
+  seg("unit", Object.entries(UNITS).map(([k, u]) => [k, u.label]), unit, (k) => { state.unit = k; render(); });
+  seg("view", [["chart", "Chart"], ["table", "Table"]], state.view, (k) => { state.view = k; render(); });
+  tiles(bs, unit);
+  document.getElementById("main-title").textContent = state.view === "chart" ? "Prompts" : "Prompts by period";
+  document.getElementById("main-sub").textContent = UNITS[unit].title + ". A prompt appears when the detector thinks you are pulling.";
+  const body = document.getElementById("main-body");
+  hideTip();
+  if (!DATA.events.length) body.replaceChildren(h("div", { class: "empty" }, "No prompts yet."));
+  else if (state.view === "table") body.replaceChildren(table(bs, unit));
+  else body.replaceChildren(
+    h("div", { class: "legend" }, SERIES.map((x) => h("span", {}, h("i", { style: "background:" + x.css }), x.name)),
+      h("span", {}, h("i", { style: "background:var(--ink)", class: "dot" }), "Detection change (numbered, see below)")),
+    chart(bs, unit));
+  signal(bs, unit);
+  changes();
+}
+
+window.setData = (d) => { DATA = d; DATA.events.forEach((e) => (e.d = null)); render(); };
+let lastWidth = 0;
+new ResizeObserver(() => {
+  const w = document.getElementById("main-body").clientWidth;
+  if (w !== lastWidth) { lastWidth = w; if (state.view === "chart" && DATA) render(); }
+}).observe(document.getElementById("main-body"));
+if (DATA) render();
+</script>
+</body>
+</html>

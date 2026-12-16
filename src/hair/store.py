@@ -2,16 +2,17 @@
 
 data/events.jsonl        one JSON line per prompt (metadata + label)
 data/windows/<id>.npz    landmark history leading up to the prompt (no images)
+data/versions.jsonl      one line each time the detection logic differs from the previous run
 """
 
 import json
 import os
+import threading
 from datetime import datetime
-from pathlib import Path
 
 import numpy as np
 
-DATA_DIR = Path(os.environ.get("HAIR_DATA", Path(__file__).resolve().parents[2] / "data"))
+from .paths import DATA_DIR
 
 
 def new_event_id() -> str:
@@ -46,3 +47,55 @@ def load_events() -> list[dict]:
     if not path.exists():
         return []
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+# -- detection versions ------------------------------------------------------
+# The engine (worker thread) appends, the stats window (main thread) edits notes.
+
+_versions_lock = threading.Lock()
+
+
+def _versions_path():
+    return DATA_DIR / "versions.jsonl"
+
+
+def _read_versions() -> list[dict]:
+    path = _versions_path()
+    if not path.exists():
+        return []
+    out = []
+    for line in path.read_text().splitlines():
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue
+    return out
+
+
+def load_versions() -> list[dict]:
+    with _versions_lock:
+        return _read_versions()
+
+
+def record_version(record: dict) -> bool:
+    """Append record unless the latest recorded version is the same. True if appended."""
+    with _versions_lock:
+        known = _read_versions()
+        if known and known[-1]["version"] == record["version"]:
+            return False
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        with open(_versions_path(), "a") as fh:
+            fh.write(json.dumps(record) + "\n")
+        return True
+
+
+def set_version_note(ts: str, note: str) -> None:
+    """Set the free-text note of the version recorded at ts."""
+    with _versions_lock:
+        versions = _read_versions()
+        for v in versions:
+            if v.get("ts") == ts:
+                v["note"] = note
+        tmp = _versions_path().with_suffix(".tmp")
+        tmp.write_text("".join(json.dumps(v) + "\n" for v in versions))
+        os.replace(tmp, _versions_path())

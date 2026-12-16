@@ -17,6 +17,7 @@ import time
 import objc
 from AppKit import (
     NSApplication,
+    NSApplicationActivateIgnoringOtherApps,
     NSApplicationActivationPolicyAccessory,
     NSBackingStoreBuffered,
     NSButton,
@@ -84,6 +85,11 @@ class Controller(NSObject):
         self.done = False
         self.panels = []
         self.phrase = ""
+        self.on_done = None  # called once with the answer dict
+        self.monitor = None  # key event monitor
+        self.timer = None
+        self.sound = None  # keep NSSound alive while it plays
+        self.restore_app = None  # app to give focus back to afterwards
         return self
 
     @objc.python_method
@@ -97,8 +103,19 @@ class Controller(NSObject):
             "via": via,
             "phrase": self.phrase,
         }
-        print(json.dumps(out), flush=True)
-        os._exit(0)
+        self.close()
+        self.on_done(out)
+
+    @objc.python_method
+    def close(self):
+        if self.monitor is not None:
+            NSEvent.removeMonitor_(self.monitor)
+        if self.timer is not None:
+            self.timer.invalidate()
+        for panel in self.panels:
+            panel.orderOut_(None)
+        if self.restore_app is not None:
+            self.restore_app.activateWithOptions_(NSApplicationActivateIgnoringOtherApps)
 
     def yes_(self, sender):
         self.finish("true", "click")
@@ -230,20 +247,30 @@ def _build_panel(screen, ctl, phrase, reason, timeout):
     return panel
 
 
-def show(reason: str, timeout: float, sound: str | None, where: str = "focused"):
+def present(reason, timeout, sound, where, on_done, restore_focus=False):
+    """Show the prompt and return at once; on_done(answer dict) is called on the main thread.
+
+    Needs a running NSApplication on the main thread. With restore_focus the app
+    that was frontmost gets focus back afterwards (a standalone process doesn't
+    need that: it exits and macOS refocuses).
+    """
     app = NSApplication.sharedApplication()
-    app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)
     ctl = Controller.alloc().initWithTimeout_(timeout)
     ctl.phrase = random.choice(PHRASES)
+    ctl.on_done = on_done
 
     # Decide before we activate, so the frontmost app is still yours.
+    if restore_focus:
+        front = NSWorkspace.sharedWorkspace().frontmostApplication()
+        if front is not None and front.processIdentifier() != os.getpid():
+            ctl.restore_app = front
     primary = (_focused_screen() if where != "mouse" else None) or _mouse_screen() or NSScreen.mainScreen()
     screens = [primary] + ([s for s in NSScreen.screens() if s != primary] if where == "all" else [])
     panels = [_build_panel(s, ctl, ctl.phrase, reason, timeout) for s in screens]
     ctl.panels = panels  # keep references alive
 
-    NSEvent.addLocalMonitorForEventsMatchingMask_handler_(NSEventMaskKeyDown, lambda e: ctl.handle_key(e))
-    NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(
+    ctl.monitor = NSEvent.addLocalMonitorForEventsMatchingMask_handler_(NSEventMaskKeyDown, lambda e: ctl.handle_key(e))
+    ctl.timer = NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(
         timeout, ctl, "timeout:", None, False
     )
 
@@ -252,10 +279,23 @@ def show(reason: str, timeout: float, sound: str | None, where: str = "focused")
     panels[0].makeKeyAndOrderFront_(None)
     app.activateIgnoringOtherApps_(True)
     if sound:
-        s = NSSound.soundNamed_(sound)
-        if s is not None:
-            s.play()
+        ctl.sound = NSSound.soundNamed_(sound)
+        if ctl.sound is not None:
+            ctl.sound.play()
     ctl.shown_at = time.monotonic()
+    return ctl
+
+
+def _print_and_exit(answer):
+    print(json.dumps(answer), flush=True)
+    os._exit(0)
+
+
+def show(reason: str, timeout: float, sound: str | None, where: str = "focused"):
+    """Standalone process: show the prompt, print the answer as one JSON line, exit."""
+    app = NSApplication.sharedApplication()
+    app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)
+    ctl = present(reason, timeout, sound, where, _print_and_exit)  # noqa: F841 (kept alive by the run loop)
     app.run()
 
 

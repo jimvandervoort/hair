@@ -14,12 +14,19 @@ dependencies = [
     "pyobjc-framework-avfoundation>=13.1",
     "pyobjc-framework-cocoa>=13.1",
     "pyobjc-framework-quartz>=13.1",
+    "pyobjc-framework-webkit>=13.1",
 ]
 
 [project.scripts]
 hair = "hair.detector:main"
 hair-prompt = "hair.prompt:main"
+hair-app = "hair.app:main"
 
 [build-system]
 requires = ["uv_build>=0.13.5,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+build = [
+    "pyinstaller>=6.22.3",
+]
