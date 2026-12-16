@@ -25,6 +25,7 @@ macOS. See README.md for usage.
   the same list OpenCV's AVFoundation backend numbers from: video + muxed devices
   sorted by `uniqueID`, not the system order. The default is the built-in camera, so an iPhone (Continuity
   Camera) is never picked by accident.
+- `xbar/hair.1m.py`: xbar menu-bar plugin with daily stats from `events.jsonl` (system Python 3.9, stdlib only).
 - `src/hair/store.py`: `data/events.jsonl` plus a `data/windows/<id>.npz` per event.
 - `models/`: MediaPipe `.task` files, downloaded, git-ignored (URLs in README).
 

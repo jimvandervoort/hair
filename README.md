@@ -47,6 +47,7 @@ uv run hair --debug        # camera window with landmarks + live metrics; no pro
 uv run hair --debug --prompt  # camera window and the real prompt; answers are saved
 uv run hair --test-prompt  # show the prompt once
 uv run hair --list-cameras # cameras; default is the built-in one, never an iPhone
+uv run hair --list-sounds  # sound names for --sound (drop .aiff files in ~/Library/Sounds to add your own)
 uv run hair --help         # all thresholds are flags, e.g. --dwell 3 --sideburn-dx 0.4
 ```
 
@@ -54,7 +55,7 @@ uv run hair --help         # all thresholds are flags, e.g. --dwell 3 --sideburn
 |---|---|
 | `--camera` | camera number or part of its name |
 | `--screen` | `focused` (default), `mouse`, or `all` |
-| `--sound` | a macOS system sound name, or `none` |
+| `--sound` | a sound name from `--list-sounds` (default `Pop`), or `none` |
 
 The first run asks for camera access for your terminal app.
 
@@ -99,3 +100,14 @@ Set `HAIR_DATA` to store data somewhere else.
 - Train a small classifier on the labelled windows to replace the hand-tuned rules
 - A global shortcut to record a pull it missed (needs Accessibility permission)
 - Menu-bar app with pause/snooze and daily counts
+
+## Menu bar (xbar)
+
+`xbar/hair.1m.py` shows today's count of confirmed pulls in the menu bar
+(💈 while the detector runs, 💤 when it doesn't). The menu shows false alarms,
+skipped prompts, accuracy, a breakdown by signal, a timeline and the last 7 days.
+It uses only the system Python and refreshes every minute.
+
+```sh
+ln -s "$PWD/xbar/hair.1m.py" ~/Library/Application\ Support/xbar/plugins/
+```

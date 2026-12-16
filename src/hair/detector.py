@@ -166,6 +166,13 @@ class Dwell:
         self.start = None
 
 
+def list_sounds() -> list[str]:
+    """Names NSSound.soundNamed_ finds: user, local and system Sounds folders."""
+    dirs = [Path.home() / "Library/Sounds", Path("/Library/Sounds"), Path("/System/Library/Sounds")]
+    exts = {".aiff", ".aif", ".wav", ".caf", ".mp3", ".m4a"}
+    return sorted({f.stem for d in dirs if d.is_dir() for f in d.iterdir() if f.suffix.lower() in exts})
+
+
 def launch_prompt(reason, sound, screen):
     return subprocess.Popen(
         [sys.executable, "-m", "hair.prompt", "--reason", reason, "--sound", sound, "--screen", screen],
@@ -226,9 +233,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--camera", help="camera index or part of its name (default: built-in camera)")
     p.add_argument("--list-cameras", action="store_true")
+    p.add_argument("--list-sounds", action="store_true", help="sound names usable with --sound")
     p.add_argument("--fps", type=float, default=10)
     p.add_argument("--debug", action="store_true", help="show camera window with landmarks and metrics")
-    p.add_argument("--sound", default="Tink", help='prompt sound, or "none"')
+    p.add_argument("--sound", default="Pop", help='prompt sound, or "none"')
     p.add_argument("--screen", choices=["focused", "mouse", "all"], default="focused", help="where the prompt appears")
     p.add_argument("--prompt", action="store_true", help="with --debug: still show the prompt and store answers")
     p.add_argument("--test-prompt", action="store_true", help="just show the prompt once and print the answer")
@@ -242,6 +250,9 @@ def main():
 
     if a.list_cameras:
         print(cameras.fmt(cameras.list_cameras()))
+        return
+    if a.list_sounds:
+        print("\n".join(list_sounds()))
         return
     if a.test_prompt:
         print(read_prompt(launch_prompt("Test prompt", a.sound, a.screen)))

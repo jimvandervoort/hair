@@ -263,7 +263,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--reason", default="Hand near head")
     p.add_argument("--timeout", type=float, default=30)
-    p.add_argument("--sound", default="Tink", help='macOS system sound name, or "none"')
+    p.add_argument("--sound", default="Pop", help='macOS system sound name, or "none"')
     p.add_argument("--screen", choices=["focused", "mouse", "all"], default="focused",
                    help="display with the frontmost window (default), the mouse, or every display")
     a = p.parse_args()
