@@ -116,7 +116,7 @@ make update               # build, quit a running copy, install to ~/Application
 | Click | Does |
 |---|---|
 | Left click | Debug view: the live camera with landmarks, metrics and dwell bar, like `--debug`. Pause / Resume (camera off) and Quit are in its footer. |
-| Right click (or ctrl-click) | Today's numbers, **Stats…**, Pause, Open Data Folder, Quit |
+| Right click (or ctrl- or alt-click) | Today's numbers, **Stats…**, Pause, Open Data Folder, Quit |
 
 **Stats…** opens a window with pulls, false alarms, skipped prompts and accuracy,
 grouped by hour (today), day, week or month, as a chart or a sortable table, plus a

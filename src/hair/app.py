@@ -25,6 +25,7 @@ from AppKit import (
     NSEventMaskLeftMouseUp,
     NSEventMaskRightMouseUp,
     NSEventModifierFlagControl,
+    NSEventModifierFlagOption,
     NSEventTypeRightMouseUp,
     NSImage,
     NSImageLeft,
@@ -156,6 +157,13 @@ def _label(text, size=11, color=None, wrap=False):
     f.setFont_(NSFont.systemFontOfSize_(size))
     f.setTextColor_(color or NSColor.secondaryLabelColor())
     return f
+
+
+def _is_menu_click(event) -> bool:
+    """Right-click, or a left-click with ctrl or alt held (trackpads, one-button mice)."""
+    if event is None:
+        return False
+    return event.type() == NSEventTypeRightMouseUp or bool(event.modifierFlags() & (NSEventModifierFlagControl | NSEventModifierFlagOption))
 
 
 class AppDelegate(NSObject):
@@ -370,7 +378,7 @@ class AppDelegate(NSObject):
 
     def toggle_(self, sender):
         event = NSApplication.sharedApplication().currentEvent()
-        if event is not None and (event.type() == NSEventTypeRightMouseUp or event.modifierFlags() & NSEventModifierFlagControl):
+        if _is_menu_click(event):
             self._show_menu()
         elif self.popover.isShown():
             self.popover.close()
