@@ -1,0 +1,25 @@
+[project]
+name = "hair"
+version = "0.1.0"
+description = "Local webcam hair-pulling (trichotillomania) detector with labelled feedback"
+readme = "README.md"
+authors = [
+    { name = "Jim van der Voort", email = "jim@jim.computer" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "mediapipe>=1.3.0",
+    "numpy>=2.5.5",
+    "opencv-python>=5.1.0.95",
+    "pyobjc-framework-avfoundation>=13.1",
+    "pyobjc-framework-cocoa>=13.1",
+    "pyobjc-framework-quartz>=13.1",
+]
+
+[project.scripts]
+hair = "hair.detector:main"
+hair-prompt = "hair.prompt:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
