@@ -28,7 +28,7 @@ from . import cameras, store
 MODELS = Path(__file__).resolve().parents[2] / "models"
 
 # Pose landmark indices
-NOSE, L_EYE, R_EYE, L_EAR, R_EAR = 0, 2, 5, 7, 8
+NOSE, L_EYE, R_EYE, L_EAR, R_EAR, MOUTH_L, MOUTH_R = 0, 2, 5, 7, 8, 9, 10
 L_SH, R_SH, L_EL, R_EL, L_WR, R_WR = 11, 12, 13, 14, 15, 16
 # Hand landmark indices
 H_WRIST, H_THUMB_TIP, H_INDEX_TIP, H_MIDDLE_MCP = 0, 4, 8, 9
@@ -44,7 +44,7 @@ METRIC_NAMES = [
 class Config:
     # All distances are in shoulder widths, so they don't depend on how far you sit.
     wrist_high: float = -0.30  # wrist at most this far below ear level (positive = above ears)
-    elbow_lift: float = -0.35  # elbow at least this high relative to shoulders (positive = above)
+    elbow_lift: float = 0.30  # elbow at least this high above the shoulders (excludes leaning on an arm)
     wrist_dx: float = 1.00  # wrist horizontally within this distance of the nose
     pinch: float = 0.40  # thumb-index tip distance, in hand sizes
     scalp_above_eyes: float = 0.10  # fingertip must be this far above the eyes
@@ -52,6 +52,7 @@ class Config:
     sideburn_dx: float = 0.30  # pinch horizontally within this distance of an ear
     sideburn_above: float = 0.35  # ...from this far above the ear
     sideburn_below: float = 0.30  # ...to this far below it
+    sideburn_above_mouth: float = 0.10  # pinch at least this far above the mouth (excludes chin/jaw touches)
     suppress_both_arms: bool = True  # both arms up = stretching / tying hair
     dwell: float = 2.0  # seconds the posture must be held
     grace: float = 0.6  # tolerated signal dropout while dwelling
@@ -100,6 +101,7 @@ def evaluate(pose, hands, cfg: Config) -> Signal:
         return Signal(False, "too far / sideways", m)
     ear_y = float(np.mean(xy[[L_EAR, R_EAR], 1]))
     eye_y = float(np.mean(xy[[L_EYE, R_EYE], 1]))
+    mouth_y = float(np.mean(xy[[MOUTH_L, MOUTH_R], 1]))
     sh_y = float(np.mean(xy[[L_SH, R_SH], 1]))
     head_x = float(xy[NOSE, 0])
 
@@ -126,6 +128,8 @@ def evaluate(pose, hands, cfg: Config) -> Signal:
         if (eye_y - tip[1]) / s > cfg.scalp_above_eyes and abs(tip[0] - head_x) / s < cfg.scalp_dx:
             hand_zone = 1
             break
+        if (mouth_y - tip[1]) / s < cfg.sideburn_above_mouth:
+            continue  # chin / jaw: touching the face, not the hairline
         for ear in (xy[L_EAR], xy[R_EAR]):
             dy = (tip[1] - ear[1]) / s  # positive = below the ear
             if abs(tip[0] - ear[0]) / s < cfg.sideburn_dx and -cfg.sideburn_above < dy < cfg.sideburn_below:

@@ -22,8 +22,8 @@ macOS. See README.md for usage.
   because AppKit needs the main thread and OpenCV's window uses it in the
   detector. It prints exactly one JSON line to stdout and exits with `os._exit`.
 - `src/hair/cameras.py`: maps camera names to OpenCV indices using
-  `AVCaptureDevice.devicesWithMediaType`, the list OpenCV's AVFoundation backend
-  numbers from. The default is the built-in camera, so an iPhone (Continuity
+  the same list OpenCV's AVFoundation backend numbers from: video + muxed devices
+  sorted by `uniqueID`, not the system order. The default is the built-in camera, so an iPhone (Continuity
   Camera) is never picked by accident.
 - `src/hair/store.py`: `data/events.jsonl` plus a `data/windows/<id>.npz` per event.
 - `models/`: MediaPipe `.task` files, downloaded, git-ignored (URLs in README).

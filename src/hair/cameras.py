@@ -1,8 +1,10 @@
 """Pick a camera by name instead of OpenCV's index.
 
-OpenCV's AVFoundation backend numbers cameras in the order of
-AVCaptureDevice.devicesWithMediaType(video), so we read that same list to map
-names to indices. Default: the built-in camera, never an iPhone (Continuity Camera).
+OpenCV's AVFoundation backend numbers cameras by taking
+AVCaptureDevice.devicesWithMediaType for video plus muxed devices and sorting
+them by uniqueID (orderedVideoCaptureDevices in cap_avfoundation_mac.mm). We
+build the same list to map names to indices. The system order is different, so
+don't rely on it. Default: the built-in camera, never an iPhone (Continuity Camera).
 """
 
 import AVFoundation as AV
@@ -11,7 +13,9 @@ BUILT_IN = "AVCaptureDeviceTypeBuiltInWideAngleCamera"
 
 
 def list_cameras() -> list[tuple[int, str, str]]:
-    devs = AV.AVCaptureDevice.devicesWithMediaType_(AV.AVMediaTypeVideo)
+    devs = list(AV.AVCaptureDevice.devicesWithMediaType_(AV.AVMediaTypeVideo))
+    devs += list(AV.AVCaptureDevice.devicesWithMediaType_(AV.AVMediaTypeMuxed))
+    devs.sort(key=lambda d: str(d.uniqueID()))
     return [(i, str(d.localizedName()), str(d.deviceType())) for i, d in enumerate(devs)]
 
 
