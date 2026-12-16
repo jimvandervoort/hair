@@ -4,6 +4,10 @@ Local webcam detector for hair pulling (trichotillomania) on macOS. Everything
 runs on this Mac: video frames are discarded right after analysis, and only
 landmark coordinates and your answers are stored.
 
+<a href="docs/demo.mp4"><img src="docs/demo.gif" width="560" alt="Demo: the debug window tracks a sideburn pinch, then the prompt asks whether the detection was accurate"></a>
+
+*Demo with `--debug --prompt`: a sideburn pinch fills the dwell bar, then the prompt appears. Click for the full-quality video.*
+
 ## How it detects
 
 Three signals, each of which has to be held for `--dwell` seconds (default 2 s):
