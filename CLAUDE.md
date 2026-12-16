@@ -5,7 +5,8 @@ macOS. See README.md for usage.
 
 ## Commands
 
-- `uv run hair --debug`: try changes live. Shows no prompt and stores nothing.
+- `uv run hair --debug`: try changes live. Shows no prompt and stores nothing
+  (add `--prompt` to get the real prompt and stored answers alongside the window).
 - `uv run hair --test-prompt`: check the prompt UI on its own.
 - `uv run python -c "import hair.detector, hair.prompt"`: quick import check.
 - No test suite yet. Check rule changes by building synthetic pose arrays and

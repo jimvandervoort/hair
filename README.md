@@ -6,7 +6,7 @@ landmark coordinates and your answers are stored.
 
 ## How it detects
 
-Three signals, each of which has to be held for `--dwell` seconds (default 2.5 s):
+Three signals, each of which has to be held for `--dwell` seconds (default 2 s):
 
 | Signal | What the camera sees | Covers |
 |---|---|---|
@@ -40,6 +40,7 @@ answer it. It closes by itself after 30 s (`timeout`). After an answer it waits
 ```sh
 uv run hair                # run it, Ctrl-C to stop
 uv run hair --debug        # camera window with landmarks + live metrics; no prompt, nothing saved (q to quit)
+uv run hair --debug --prompt  # camera window and the real prompt; answers are saved
 uv run hair --test-prompt  # show the prompt once
 uv run hair --list-cameras # cameras; default is the built-in one, never an iPhone
 uv run hair --help         # all thresholds are flags, e.g. --dwell 3 --sideburn-dx 0.4

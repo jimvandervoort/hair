@@ -53,7 +53,7 @@ class Config:
     sideburn_above: float = 0.35  # ...from this far above the ear
     sideburn_below: float = 0.30  # ...to this far below it
     suppress_both_arms: bool = True  # both arms up = stretching / tying hair
-    dwell: float = 2.5  # seconds the posture must be held
+    dwell: float = 2.0  # seconds the posture must be held
     grace: float = 0.6  # tolerated signal dropout while dwelling
     cooldown_true: float = 10.0
     cooldown_false: float = 20.0
@@ -226,6 +226,7 @@ def main():
     p.add_argument("--debug", action="store_true", help="show camera window with landmarks and metrics")
     p.add_argument("--sound", default="Tink", help='prompt sound, or "none"')
     p.add_argument("--screen", choices=["focused", "mouse", "all"], default="focused", help="where the prompt appears")
+    p.add_argument("--prompt", action="store_true", help="with --debug: still show the prompt and store answers")
     p.add_argument("--test-prompt", action="store_true", help="just show the prompt once and print the answer")
     for name, val in asdict(cfg).items():
         if isinstance(val, float):
@@ -295,13 +296,13 @@ def main():
             if pending and pending[0].poll() is not None:
                 proc, rec = pending
                 ans = read_prompt(proc)
-                rec.update(label=ans["label"], response_s=ans["response_s"], via=ans["via"])
+                rec.update(label=ans["label"], response_s=ans["response_s"], via=ans["via"], phrase=ans.get("phrase"))
                 store.append_event(rec)
                 print(f"{rec['id']}  {rec['reason']:<32} -> {ans['label']}")
                 cooldown_until = now + (cfg.cooldown_true if ans["label"] == "true" else cfg.cooldown_false)
                 dwell.reset()
                 pending = None
-            elif not pending and now >= cooldown_until and dwell_s >= cfg.dwell and a.debug:
+            elif not pending and now >= cooldown_until and dwell_s >= cfg.dwell and a.debug and not a.prompt:
                 # Debug mode: just flash the window, no prompt and nothing stored.
                 print(f"would prompt: {sig.reason} for {dwell_s:.1f} s")
                 flash_until = now + 1.5
@@ -322,7 +323,9 @@ def main():
                 pending = (launch_prompt(f"{sig.reason} for {dwell_s:.1f} s", a.sound, a.screen), rec)
 
             if a.debug:
-                if now < flash_until:
+                if pending:
+                    status = "PROMPT OPEN"
+                elif now < flash_until:
                     status = "TRIGGERED (would prompt)"
                 elif now < cooldown_until:
                     status = f"cooldown {cooldown_until - now:.0f} s"

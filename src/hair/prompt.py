@@ -11,6 +11,7 @@ answer by accident when the prompt pops up while you're typing.
 import argparse
 import json
 import os
+import random
 import time
 
 import objc
@@ -45,7 +46,21 @@ import Quartz
 from Foundation import NSMakePoint, NSObject, NSTimer
 
 KEY_GUARD_S = 0.4
-WIDTH, HEIGHT = 440, 180
+WIDTH, HEIGHT = 460, 236
+
+# Friendly nudges, one picked at random per prompt. Kind, never shaming.
+PHRASES = [
+    "Careful! 💁",
+    "Hey, stop touching your hair",
+    "Gentle hands 🤲",
+    "Hands down, friend 🙌",
+    "Let your hair be 💆",
+    "Take a breath 🌬️",
+    "Pause for a sec ⏸️",
+    "Notice your hands ✋",
+    "You've got this 💪",
+    "Grab a fidget toy? 🧶",
+]
 
 # Virtual key codes (layout independent for Esc/Return; Y/N via characters).
 KEY_ESC = 53
@@ -68,6 +83,7 @@ class Controller(NSObject):
         self.timeout = timeout
         self.done = False
         self.panels = []
+        self.phrase = ""
         return self
 
     @objc.python_method
@@ -79,6 +95,7 @@ class Controller(NSObject):
             "label": label,
             "response_s": round(time.monotonic() - self.shown_at, 3),
             "via": via,
+            "phrase": self.phrase,
         }
         print(json.dumps(out), flush=True)
         os._exit(0)
@@ -149,7 +166,7 @@ def _mouse_screen():
     return _screen_at(m.x, m.y)
 
 
-def _build_panel(screen, ctl, reason, timeout):
+def _build_panel(screen, ctl, phrase, reason, timeout):
     sf = screen.visibleFrame()
     rect = NSMakeRect(
         sf.origin.x + (sf.size.width - WIDTH) / 2,
@@ -181,22 +198,30 @@ def _build_panel(screen, ctl, reason, timeout):
     bg.layer().setMasksToBounds_(True)
     panel.setContentView_(bg)
 
-    title = _label("Were you pulling?", 22, bold=True)
-    title.setFrame_(NSMakeRect(20, 120, WIDTH - 40, 32))
+    title = _label(phrase, 30, bold=True)
+    size = 30.0  # shrink long phrases until they fit
+    while size > 18 and title.attributedStringValue().size().width > WIDTH - 40:
+        size -= 1
+        title.setFont_(NSFont.boldSystemFontOfSize_(size))
+    title.setFrame_(NSMakeRect(16, 164, WIDTH - 32, 44))
     bg.addSubview_(title)
 
-    sub = _label(reason, 13, color=NSColor.secondaryLabelColor())
-    sub.setFrame_(NSMakeRect(20, 96, WIDTH - 40, 20))
+    question = _label("Was this detection accurate?", 15, color=NSColor.secondaryLabelColor())
+    question.setFrame_(NSMakeRect(20, 126, WIDTH - 40, 22))
+    bg.addSubview_(question)
+
+    sub = _label(reason, 11, color=NSColor.tertiaryLabelColor())
+    sub.setFrame_(NSMakeRect(20, 100, WIDTH - 40, 16))
     bg.addSubview_(sub)
 
-    bw, bh, gap = 180, 36, 16
+    bw, bh, gap = 196, 36, 16
     x0 = (WIDTH - (2 * bw + gap)) / 2
-    yes = NSButton.buttonWithTitle_target_action_("Yes, pulling   Y", ctl, "yes:")
-    yes.setFrame_(NSMakeRect(x0, 44, bw, bh))
+    yes = NSButton.buttonWithTitle_target_action_("Yes, I was pulling   Y", ctl, "yes:")
+    yes.setFrame_(NSMakeRect(x0, 46, bw, bh))
     yes.setBezelColor_(NSColor.systemRedColor())
     bg.addSubview_(yes)
     no = NSButton.buttonWithTitle_target_action_("No, false alarm   N", ctl, "no:")
-    no.setFrame_(NSMakeRect(x0 + bw + gap, 44, bw, bh))
+    no.setFrame_(NSMakeRect(x0 + bw + gap, 46, bw, bh))
     bg.addSubview_(no)
 
     hint = _label(f"Esc to skip · closes in {int(timeout)} s", 11, color=NSColor.tertiaryLabelColor())
@@ -209,11 +234,12 @@ def show(reason: str, timeout: float, sound: str | None, where: str = "focused")
     app = NSApplication.sharedApplication()
     app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)
     ctl = Controller.alloc().initWithTimeout_(timeout)
+    ctl.phrase = random.choice(PHRASES)
 
     # Decide before we activate, so the frontmost app is still yours.
     primary = (_focused_screen() if where != "mouse" else None) or _mouse_screen() or NSScreen.mainScreen()
     screens = [primary] + ([s for s in NSScreen.screens() if s != primary] if where == "all" else [])
-    panels = [_build_panel(s, ctl, reason, timeout) for s in screens]
+    panels = [_build_panel(s, ctl, ctl.phrase, reason, timeout) for s in screens]
     ctl.panels = panels  # keep references alive
 
     NSEvent.addLocalMonitorForEventsMatchingMask_handler_(NSEventMaskKeyDown, lambda e: ctl.handle_key(e))
